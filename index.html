@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ゆるダイエット記録アプリ 🌿</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green:       #4CAF50;
+      --green-light: #81C784;
+      --green-pale:  #E8F5E9;
+      --green-dark:  #388E3C;
+      --text:        #333333;
+      --text-light:  #777777;
+      --shadow:      0 4px 20px rgba(0,0,0,0.07);
+      --radius:      20px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', sans-serif;
+      background: linear-gradient(145deg, #E8F5E9 0%, #C8E6C9 50%, #DCEDC8 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* ============================================================
+       SCREEN CONTROL
+    ============================================================ */
+    .screen { display: none; width: 100%; }
+    .screen.active { display: block; }
+
+    #setup-screen {
+      min-height: 100vh; display: none;
+      flex-direction: column; justify-content: center; align-items: center;
+      padding: 20px; max-width: 440px;
+    }
+    #setup-screen.active { display: flex; }
+
+    #main-screen    { max-width: 480px; padding-bottom: 72px; }
+    #history-screen { max-width: 480px; padding-bottom: 72px; }
+    #main-screen.active, #history-screen.active { display: block; }
+
+
+    /* ============================================================
+       SETUP SCREEN
+    ============================================================ */
+    .setup-card {
+      background: white; border-radius: var(--radius);
+      padding: 36px 28px 32px; width: 100%;
+      box-shadow: var(--shadow); animation: slideUp .45s ease;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(28px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .setup-hero { text-align: center; margin-bottom: 30px; }
+    .setup-hero .emoji-big { font-size: 3.2rem; display: block; margin-bottom: 10px; }
+    .setup-hero h1 { font-size: 1.55rem; font-weight: 800; color: var(--green-dark); margin-bottom: 8px; }
+    .setup-hero p  { font-size: .88rem; color: var(--text-light); line-height: 1.7; }
+
+    .form-group { margin-bottom: 18px; }
+    .form-group label {
+      display: flex; align-items: center; gap: 6px;
+      font-size: .84rem; font-weight: 700; color: var(--text); margin-bottom: 7px;
+    }
+    .form-group input {
+      width: 100%; padding: 13px 16px;
+      border: 2px solid #EBEBEB; border-radius: 13px;
+      font-size: 1rem; font-family: inherit; color: var(--text);
+      background: #FAFAFA; outline: none;
+      transition: border-color .2s, background .2s, box-shadow .2s;
+    }
+    .form-group input:focus {
+      border-color: var(--green-light); background: white;
+      box-shadow: 0 0 0 4px rgba(129,199,132,.15);
+    }
+    .form-group input::placeholder { color: #C0C0C0; }
+    .form-hint { font-size: .74rem; color: var(--text-light); margin-top: 5px; padding-left: 2px; }
+
+    .input-with-unit { position: relative; }
+    .input-with-unit input { padding-right: 48px; }
+    .input-unit {
+      position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+      font-size: .83rem; font-weight: 600; color: var(--text-light); pointer-events: none;
+    }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .form-divider { border: none; border-top: 1px dashed #E8E8E8; margin: 22px 0; }
+
+    .error-msg {
+      display: none; background: #FFF3E0; border-left: 4px solid #FFB74D;
+      border-radius: 10px; padding: 10px 14px;
+      font-size: .84rem; color: #BF360C; margin-bottom: 14px;
+    }
+    .error-msg.show { display: block; }
+
+    .summary-preview {
+      display: none; background: var(--green-pale);
+      border-radius: 13px; padding: 14px 16px; margin-bottom: 18px;
+    }
+    .summary-preview.show { display: block; }
+    .summary-title { font-size: .78rem; font-weight: 700; color: var(--green-dark); margin-bottom: 10px; }
+    .summary-row {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: .84rem; padding: 5px 0;
+      border-bottom: 1px solid rgba(76,175,80,.12);
+    }
+    .summary-row:last-child { border-bottom: none; }
+    .summary-row .s-label { color: var(--text-light); }
+    .summary-row .s-value { font-weight: 700; color: var(--green-dark); }
+
+    .btn-start {
+      width: 100%; padding: 15px;
+      background: linear-gradient(135deg, #66BB6A 0%, var(--green-dark) 100%);
+      color: white; border: none; border-radius: 14px;
+      font-size: 1.05rem; font-weight: 800; font-family: inherit; cursor: pointer;
+      box-shadow: 0 6px 18px rgba(76,175,80,.35);
+      transition: opacity .2s, transform .15s;
+    }
+    .btn-start:hover  { opacity: .92; }
+    .btn-start:active { transform: scale(.97); }
+
+
+    /* ============================================================
+       SHARED: HEADER
+    ============================================================ */
+    .main-header {
+      background: linear-gradient(135deg, #56C75A 0%, #2E7D32 100%);
+      color: white; padding: 20px 20px 26px;
+      border-radius: 0 0 26px 26px; margin-bottom: 14px;
+      box-shadow: 0 4px 18px rgba(46,125,50,.28);
+    }
+    .mh-row1 {
+      display: flex; justify-content: space-between;
+      align-items: flex-start; margin-bottom: 4px;
+    }
+    .mh-greeting  { font-size: 1.15rem; font-weight: 800; line-height: 1.3; }
+    .mh-sub       { font-size: .82rem; opacity: .88; margin-top: 3px; }
+    .mh-date      { font-size: .78rem; opacity: .78; margin-top: 8px; }
+    .mh-settings-btn {
+      background: rgba(255,255,255,.2); border: none; border-radius: 10px;
+      padding: 6px 11px; font-size: 1.1rem; cursor: pointer; color: white;
+      transition: background .2s;
+    }
+    .mh-settings-btn:hover { background: rgba(255,255,255,.32); }
+
+
+    /* ============================================================
+       SHARED: CARDS
+    ============================================================ */
+    .card {
+      background: white; border-radius: 18px;
+      padding: 18px 18px 16px; margin: 0 12px 14px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.06);
+    }
+    .card-title {
+      font-size: .82rem; font-weight: 700; color: var(--green-dark);
+      margin-bottom: 14px; letter-spacing: .02em;
+    }
+
+
+    /* ============================================================
+       CALORIE CARD (main)
+    ============================================================ */
+    .cal-display {
+      display: flex; justify-content: space-between;
+      align-items: flex-end; margin-bottom: 12px;
+    }
+    .cal-big  { font-size: 2.4rem; font-weight: 900; color: var(--green-dark); line-height: 1; }
+    .cal-unit { font-size: .88rem; color: var(--text-light); margin-left: 2px; }
+    .cal-sub  { font-size: .72rem; color: var(--text-light); margin-top: 3px; }
+    .cal-remain-box { text-align: right; }
+    .cal-remain-num { font-size: 1.1rem; font-weight: 800; color: var(--green); }
+    .cal-remain-num.over { color: #E53935; }
+    .cal-remain-label { font-size: .72rem; color: var(--text-light); }
+
+    .bar-wrap { background: #EEEEEE; border-radius: 10px; height: 10px; overflow: hidden; }
+    .bar-wrap.lg { height: 13px; }
+    .bar-fill {
+      height: 100%; border-radius: 10px;
+      background: linear-gradient(90deg, #81C784, #388E3C);
+      transition: width .6s cubic-bezier(.4,0,.2,1); min-width: 0;
+    }
+    .bar-fill.over  { background: linear-gradient(90deg, #FFAB76, #E64A19); }
+    .bar-fill.cheat { background: linear-gradient(90deg, #FFD54F, #FB8C00); }
+    .bar-labels {
+      display: flex; justify-content: space-between;
+      font-size: .72rem; color: var(--text-light); margin-top: 5px;
+    }
+
+    .cheat-btn {
+      width: 100%; margin-top: 14px; padding: 11px;
+      background: #FFF8E1; border: 2px dashed #FFC107;
+      border-radius: 12px; font-size: .88rem; font-weight: 600;
+      color: #E65100; cursor: pointer; font-family: inherit;
+      transition: all .2s; text-align: center;
+    }
+    .cheat-btn:hover { background: #FFF3CD; }
+    .cheat-btn.active {
+      background: linear-gradient(135deg, #FFA000, #E65100);
+      border-color: #E65100; border-style: solid; color: white;
+    }
+
+
+    /* ============================================================
+       WEIGHT CARD (main)
+    ============================================================ */
+    .weight-row { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+    .weight-input-wrap {
+      flex: 1; background: var(--green-pale); border-radius: 12px;
+      display: flex; align-items: center; padding: 10px 14px; gap: 4px;
+    }
+    .weight-input-wrap input {
+      width: 100%; border: none; background: transparent;
+      font-size: 1.3rem; font-weight: 700; color: var(--green-dark);
+      outline: none; font-family: inherit; min-width: 0;
+    }
+    .weight-input-wrap input::placeholder { color: #A5D6A7; font-weight: 400; font-size: 1rem; }
+    .weight-unit-badge { font-size: .85rem; color: var(--text-light); font-weight: 600; flex-shrink: 0; }
+    .btn-weight-save {
+      padding: 10px 18px; background: var(--green); color: white;
+      border: none; border-radius: 12px; font-size: .88rem; font-weight: 700;
+      font-family: inherit; cursor: pointer; white-space: nowrap; transition: opacity .2s;
+    }
+    .btn-weight-save:hover { opacity: .88; }
+    .weight-info {
+      display: flex; justify-content: space-between;
+      font-size: .77rem; color: var(--text-light); gap: 4px;
+      flex-wrap: wrap; margin-bottom: 10px;
+    }
+    .weight-info strong { color: var(--green-dark); }
+
+
+    /* ============================================================
+       MEAL INPUT CARD (main)
+    ============================================================ */
+    .meal-textarea {
+      width: 100%; padding: 12px 14px;
+      border: 2px solid #EBEBEB; border-radius: 13px;
+      font-size: .95rem; font-family: inherit; color: var(--text);
+      background: #FAFAFA; resize: none; outline: none;
+      line-height: 1.65; transition: border-color .2s, box-shadow .2s; min-height: 80px;
+    }
+    .meal-textarea:focus {
+      border-color: var(--green-light); background: white;
+      box-shadow: 0 0 0 3px rgba(129,199,132,.15);
+    }
+    .btn-record {
+      width: 100%; margin-top: 10px; padding: 13px;
+      background: linear-gradient(135deg, #66BB6A 0%, var(--green-dark) 100%);
+      color: white; border: none; border-radius: 13px;
+      font-size: 1rem; font-weight: 800; font-family: inherit; cursor: pointer;
+      box-shadow: 0 4px 14px rgba(76,175,80,.3); transition: opacity .2s, transform .1s;
+    }
+    .btn-record:hover  { opacity: .92; }
+    .btn-record:active { transform: scale(.98); }
+    .btn-record:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+
+    .ai-loading {
+      display: none; align-items: center; gap: 10px;
+      margin-top: 12px; padding: 8px 2px; font-size: .86rem; color: var(--text-light);
+    }
+    .ai-loading.show { display: flex; }
+    .dots { display: flex; gap: 4px; align-items: center; }
+    .dots span {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+      display: inline-block; animation: bounce 1.2s infinite;
+    }
+    .dots span:nth-child(2) { animation-delay: .2s; }
+    .dots span:nth-child(3) { animation-delay: .4s; }
+    @keyframes bounce {
+      0%,80%,100% { transform: scale(0); }
+      40%          { transform: scale(1); }
+    }
+    .ai-card {
+      display: none; margin-top: 14px; background: var(--green-pale);
+      border-radius: 13px; padding: 14px 16px;
+      border-left: 4px solid var(--green); animation: slideUp .3s ease;
+    }
+    .ai-card.show { display: block; }
+    .ai-cal-num { font-size: 1.22rem; font-weight: 800; color: var(--green-dark); margin-bottom: 8px; }
+    .ai-advice  { font-size: .88rem; color: var(--text); line-height: 1.65; margin-bottom: 6px; }
+    .ai-cheer   { font-size: .88rem; font-weight: 600; color: var(--green-dark); }
+    .ai-error   { font-size: .84rem; color: #C62828; }
+
+    .no-api-hint {
+      margin-top: 10px; padding: 10px 14px;
+      background: #FFF8E1; border-radius: 11px;
+      font-size: .8rem; color: #795548; display: none;
+    }
+    .no-api-hint.show { display: block; }
+    .no-api-hint a { color: var(--green-dark); cursor: pointer; text-decoration: underline; }
+
+
+    /* ============================================================
+       HISTORY SCREEN — MEAL LIST
+    ============================================================ */
+    .hist-summary {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--green-pale); border-radius: 12px; padding: 12px 16px;
+      margin-bottom: 12px;
+    }
+    .hist-sum-label { font-size: .78rem; color: var(--text-light); margin-bottom: 2px; }
+    .hist-sum-val   { font-size: 1.3rem; font-weight: 800; color: var(--green-dark); }
+    .hist-sum-right { text-align: right; }
+
+    .meal-list-wrap { }
+    .meal-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; background: #F8FAF8;
+      border-radius: 11px; margin-bottom: 8px;
+    }
+    .meal-item:last-child { margin-bottom: 0; }
+    .meal-time {
+      font-size: .72rem; font-weight: 700; color: var(--green-dark);
+      background: var(--green-pale); padding: 3px 7px; border-radius: 6px;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .meal-food {
+      flex: 1; font-size: .88rem; color: var(--text); line-height: 1.4;
+      word-break: break-all;
+    }
+    .meal-cal-badge {
+      font-size: .78rem; font-weight: 700; color: #E65100;
+      background: #FFF3E0; padding: 3px 7px; border-radius: 6px;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .meal-cal-badge.zero { color: var(--text-light); background: #F0F0F0; }
+
+    .no-meals {
+      text-align: center; padding: 28px 0;
+      color: var(--text-light); font-size: .9rem;
+    }
+    .no-meals .no-meals-emoji { font-size: 2rem; display: block; margin-bottom: 8px; }
+
+
+    /* ============================================================
+       HISTORY SCREEN — WEEKLY GRAPH
+    ============================================================ */
+    .graph-outer { padding-top: 6px; }
+
+    /* Graph area (bars + target line) */
+    .graph-area-wrap {
+      position: relative;
+      height: 130px;  /* bar drawing area */
+      margin-bottom: 24px; /* room for day labels */
+    }
+
+    /* Target line (absolute, bottom-anchored) */
+    .graph-target-line {
+      position: absolute; left: 0; right: 0; height: 0;
+      border-top: 2px dashed rgba(56,142,60,.55);
+      z-index: 2; pointer-events: none;
+    }
+    .graph-target-lbl {
+      position: absolute; right: 0; top: -18px;
+      font-size: .62rem; font-weight: 700; color: var(--green-dark);
+      background: rgba(232,245,233,.95); padding: 2px 6px; border-radius: 5px;
+      white-space: nowrap;
+    }
+
+    /* Bars layer */
+    .graph-bars-row {
+      position: absolute; inset: 0;
+      display: flex; align-items: flex-end; gap: 4px;
+    }
+
+    .graph-col {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: flex-end;
+      height: 100%; position: relative;
+    }
+
+    .graph-bar {
+      width: 100%; border-radius: 5px 5px 0 0; min-height: 3px;
+      transition: height .5s ease;
+    }
+    .graph-bar.g-normal { background: linear-gradient(0deg, #388E3C 0%, #81C784 100%); }
+    .graph-bar.g-over   { background: linear-gradient(0deg, #E64A19 0%, #FFAB76 100%); }
+    .graph-bar.g-cheat  { background: linear-gradient(0deg, #E65100 0%, #FFD54F 100%); }
+    .graph-bar.g-empty  { background: #E0E0E0; min-height: 4px; height: 4px !important; }
+
+    .graph-cal-lbl {
+      position: absolute; top: -16px;
+      font-size: .6rem; color: var(--text-light);
+      text-align: center; width: 120%; left: -10%;
+      white-space: nowrap; overflow: hidden;
+    }
+
+    .graph-day-lbl {
+      position: absolute; bottom: -20px;
+      font-size: .7rem; color: var(--text-light);
+      white-space: nowrap; text-align: center;
+    }
+    .graph-day-lbl.is-today { color: var(--green-dark); font-weight: 800; }
+
+    /* Legend */
+    .graph-legend {
+      display: flex; gap: 12px; flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .legend-item {
+      display: flex; align-items: center; gap: 5px;
+      font-size: .72rem; color: var(--text-light);
+    }
+    .legend-dot {
+      width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0;
+    }
+    .legend-dot.l-normal { background: var(--green); }
+    .legend-dot.l-over   { background: #E64A19; }
+    .legend-dot.l-cheat  { background: #E65100; }
+    .legend-dot.l-target {
+      background: none; border-top: 2px dashed rgba(56,142,60,.7);
+      border-radius: 0; height: 0; width: 14px; margin-top: 1px;
+    }
+
+
+    /* ============================================================
+       BOTTOM TAB BAR
+    ============================================================ */
+    .tab-bar {
+      display: none; position: fixed; bottom: 0; left: 0; right: 0;
+      background: white; border-top: 1px solid #E8E8E8;
+      justify-content: center; height: 62px; z-index: 50;
+      box-shadow: 0 -2px 12px rgba(0,0,0,.06);
+    }
+    .tab-bar.visible { display: flex; }
+    .tab-bar-inner {
+      display: flex; width: 100%; max-width: 480px;
+    }
+    .tab-btn {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 3px;
+      border: none; background: none; cursor: pointer; padding: 8px 4px;
+      color: #AAAAAA; transition: color .2s;
+      font-family: inherit;
+    }
+    .tab-btn.active { color: var(--green-dark); }
+    .tab-icon  { font-size: 1.25rem; line-height: 1; }
+    .tab-label { font-size: .66rem; font-weight: 700; letter-spacing: .02em; }
+
+    /* Active indicator dot */
+    .tab-btn.active .tab-icon::after {
+      content: ''; display: block; width: 4px; height: 4px;
+      background: var(--green); border-radius: 50%;
+      margin: 2px auto 0;
+    }
+
+
+    /* ============================================================
+       SETTINGS MODAL
+    ============================================================ */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.38); z-index: 100;
+      align-items: flex-end; justify-content: center;
+      backdrop-filter: blur(2px);
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-sheet {
+      background: white; border-radius: 24px 24px 0 0;
+      padding: 24px 20px 48px; width: 100%; max-width: 480px;
+      animation: sheetUp .28s ease;
+    }
+    @keyframes sheetUp {
+      from { transform: translateY(100%); }
+      to   { transform: translateY(0); }
+    }
+    .modal-header {
+      display: flex; justify-content: space-between;
+      align-items: center; margin-bottom: 20px;
+    }
+    .modal-title { font-size: 1rem; font-weight: 700; color: var(--text); }
+    .modal-close {
+      background: #F0F0F0; border: none; width: 32px; height: 32px;
+      border-radius: 50%; font-size: 1rem; cursor: pointer;
+      color: var(--text-light); display: flex; align-items: center; justify-content: center;
+    }
+    .settings-input {
+      width: 100%; padding: 12px 14px;
+      border: 2px solid #EBEBEB; border-radius: 13px;
+      font-size: .88rem; font-family: monospace; color: var(--text);
+      background: #FAFAFA; outline: none; transition: border-color .2s;
+    }
+    .settings-input:focus { border-color: var(--green-light); background: white; }
+    .btn-save-settings {
+      width: 100%; padding: 13px; background: var(--green); color: white;
+      border: none; border-radius: 13px; font-size: .95rem; font-weight: 700;
+      font-family: inherit; cursor: pointer; margin-top: 12px; transition: opacity .2s;
+    }
+    .btn-save-settings:hover { opacity: .9; }
+    .btn-danger {
+      width: 100%; padding: 11px; background: none;
+      border: 2px solid #FFCDD2; border-radius: 13px;
+      font-size: .85rem; font-weight: 600; font-family: inherit;
+      color: #C62828; cursor: pointer; transition: background .2s;
+    }
+    .btn-danger:hover { background: #FFF5F5; }
+
+
+    /* ============================================================
+       TOAST
+    ============================================================ */
+    .toast {
+      position: fixed; bottom: 80px; left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: rgba(28,28,28,.88); color: white;
+      padding: 10px 22px; border-radius: 100px;
+      font-size: .88rem; white-space: nowrap; z-index: 200;
+      transition: transform .3s ease; pointer-events: none;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+
+    /* ============================================================
+       RESPONSIVE
+    ============================================================ */
+    @media (max-width: 420px) {
+      .setup-card { padding: 28px 18px 24px; }
+      .setup-hero h1 { font-size: 1.35rem; }
+      .form-row { grid-template-columns: 1fr; gap: 0; }
+      .card { margin: 0 8px 12px; padding: 16px 14px 14px; }
+      .cal-big { font-size: 2rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ============================================================
+       SCREEN 1: 初期設定
+  ============================================================ -->
+  <div id="setup-screen" class="screen active">
+    <div class="setup-card">
+      <div class="setup-hero">
+        <span class="emoji-big">🌿</span>
+        <h1>ゆるダイエット記録</h1>
+        <p>無理せず、楽しく続けよう！<br>まずは基本情報を教えてね 😊</p>
+      </div>
+
+      <div class="error-msg" id="error-msg"></div>
+
+      <form id="setup-form" onsubmit="handleSetup(event)">
+        <div class="form-group">
+          <label>😊 ニックネーム</label>
+          <input type="text" id="f-nickname" placeholder="例：さくら" maxlength="20" autocomplete="off">
+          <p class="form-hint">アプリ内で呼ばれる名前だよ</p>
+        </div>
+        <hr class="form-divider">
+        <div class="form-row">
+          <div class="form-group">
+            <label>⚖️ 現在の体重</label>
+            <div class="input-with-unit">
+              <input type="number" id="f-current-weight" placeholder="58.5" step="0.1" min="20" max="300">
+              <span class="input-unit">kg</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>🎯 目標体重</label>
+            <div class="input-with-unit">
+              <input type="number" id="f-target-weight" placeholder="54.0" step="0.1" min="20" max="300">
+              <span class="input-unit">kg</span>
+            </div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>📅 目標期間</label>
+          <div class="input-with-unit">
+            <input type="number" id="f-weeks" placeholder="12" min="1" max="52">
+            <span class="input-unit">週</span>
+          </div>
+          <p class="form-hint">3ヶ月なら12週、半年なら26週が目安だよ</p>
+        </div>
+        <hr class="form-divider">
+        <div class="form-group">
+          <label>🔑 Claude API キー（任意）</label>
+          <input type="password" id="f-apikey" placeholder="sk-ant-api03-..." autocomplete="off">
+          <p class="form-hint">食事のカロリー推定に使うよ。後から設定画面でも入力できるよ</p>
+        </div>
+
+        <div class="summary-preview" id="summary-preview">
+          <div class="summary-title">📋 こんな感じでいい？</div>
+          <div class="summary-row">
+            <span class="s-label">ニックネーム</span>
+            <span class="s-value" id="sv-nickname">--</span>
+          </div>
+          <div class="summary-row">
+            <span class="s-label">体重の変化</span>
+            <span class="s-value" id="sv-weights">--</span>
+          </div>
+          <div class="summary-row">
+            <span class="s-label">期間</span>
+            <span class="s-value" id="sv-weeks">--</span>
+          </div>
+          <div class="summary-row">
+            <span class="s-label">1日の目標カロリー目安</span>
+            <span class="s-value" id="sv-targetcal">--</span>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-start">✨ スタート！</button>
+      </form>
+    </div>
+  </div>
+
+
+  <!-- ============================================================
+       SCREEN 2: メイン画面
+  ============================================================ -->
+  <div id="main-screen" class="screen">
+
+    <div class="main-header">
+      <div class="mh-row1">
+        <div>
+          <div class="mh-greeting" id="mh-greeting">こんにちは！🌿</div>
+          <div class="mh-sub"    id="mh-sub">今日も頑張ろう 💪</div>
+        </div>
+        <button class="mh-settings-btn" onclick="openSettings()">⚙️</button>
+      </div>
+      <div class="mh-date" id="mh-date"></div>
+    </div>
+
+    <!-- カロリーカード -->
+    <div class="card">
+      <div class="card-title">🔥 今日のカロリー</div>
+      <div class="cal-display">
+        <div>
+          <span class="cal-big" id="cal-today">0</span>
+          <span class="cal-unit">kcal</span>
+          <div class="cal-sub">今日の摂取量</div>
+        </div>
+        <div class="cal-remain-box">
+          <div class="cal-remain-num" id="cal-remain">-- kcal</div>
+          <div class="cal-remain-label" id="cal-remain-label">残り摂取可能</div>
+        </div>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar-fill" id="cal-bar" style="width:0%"></div>
+      </div>
+      <div class="bar-labels">
+        <span>0</span>
+        <span id="cal-target-label">目標 -- kcal</span>
+      </div>
+      <button class="cheat-btn" id="cheat-btn" onclick="toggleCheatDay()">
+        🍕 チートデイ（今日はお休み）
+      </button>
+    </div>
+
+    <!-- 体重カード -->
+    <div class="card">
+      <div class="card-title">⚖️ 体重の変化</div>
+      <div class="weight-row">
+        <div class="weight-input-wrap">
+          <input type="number" id="weight-today" placeholder="今日の体重" step="0.1" min="20" max="300">
+          <span class="weight-unit-badge">kg</span>
+        </div>
+        <button class="btn-weight-save" onclick="saveWeight()">保存</button>
+      </div>
+      <div class="weight-info">
+        <span>📍 開始 <strong id="w-start">--</strong> kg</span>
+        <span>⚖️ 現在 <strong id="w-current">--</strong> kg</span>
+        <span>🎯 目標 <strong id="w-target">--</strong> kg</span>
+      </div>
+      <div class="bar-wrap lg">
+        <div class="bar-fill" id="weight-bar" style="width:0%"></div>
+      </div>
+      <div class="bar-labels" style="margin-top:5px;">
+        <span id="w-remain-label">あと -- kg！</span>
+        <span id="w-pct-label">0% 達成</span>
+      </div>
+    </div>
+
+    <!-- 食事記録カード -->
+    <div class="card">
+      <div class="card-title">🍽️ 食事を記録</div>
+      <textarea id="meal-input" class="meal-textarea" rows="3"
+                placeholder="例：ランチで吉野家の牛丼（並）食べたよ"></textarea>
+      <button class="btn-record" id="btn-record" onclick="recordMeal()">📝 記録する</button>
+      <div class="no-api-hint" id="no-api-hint">
+        🔑 <a onclick="openSettings()">APIキーを設定</a>するとカロリーをAIが推定してくれるよ！
+      </div>
+      <div class="ai-loading" id="ai-loading">
+        <div class="dots"><span></span><span></span><span></span></div>
+        AIがカロリーを計算中...
+      </div>
+      <div class="ai-card" id="ai-card">
+        <div class="ai-cal-num" id="ai-cal-num"></div>
+        <div class="ai-advice"  id="ai-advice"></div>
+        <div class="ai-cheer"   id="ai-cheer"></div>
+      </div>
+    </div>
+
+  </div><!-- /#main-screen -->
+
+
+  <!-- ============================================================
+       SCREEN 3: 履歴・グラフ画面
+  ============================================================ -->
+  <div id="history-screen" class="screen">
+
+    <div class="main-header">
+      <div class="mh-row1">
+        <div>
+          <div class="mh-greeting">📊 履歴・グラフ</div>
+          <div class="mh-sub" id="hist-date"></div>
+        </div>
+        <button class="mh-settings-btn" onclick="openSettings()">⚙️</button>
+      </div>
+    </div>
+
+    <!-- 今日の食事記録 -->
+    <div class="card">
+      <div class="card-title">🍽️ 今日の食事記録</div>
+
+      <!-- サマリー行 -->
+      <div class="hist-summary">
+        <div>
+          <div class="hist-sum-label">今日の合計</div>
+          <div><span class="hist-sum-val" id="hist-total-cal">0</span> <span style="font-size:.8rem;color:var(--text-light)">kcal</span></div>
+        </div>
+        <div class="hist-sum-right">
+          <div class="hist-sum-label">記録件数</div>
+          <div><span class="hist-sum-val" id="hist-meal-count">0</span> <span style="font-size:.8rem;color:var(--text-light)">件</span></div>
+        </div>
+      </div>
+
+      <div class="meal-list-wrap" id="meal-list"></div>
+    </div>
+
+    <!-- 週間グラフ -->
+    <div class="card">
+      <div class="card-title">📈 週間カロリーグラフ</div>
+
+      <div class="graph-outer">
+        <!-- バー＋目標ライン -->
+        <div class="graph-area-wrap" id="graph-area-wrap">
+          <!-- 目標ライン（JS で bottom を設定） -->
+          <div class="graph-target-line" id="graph-target-line">
+            <span class="graph-target-lbl" id="graph-target-lbl">目標 -- kcal</span>
+          </div>
+          <!-- バー列 -->
+          <div class="graph-bars-row" id="graph-bars-row"></div>
+        </div>
+
+        <!-- 凡例 -->
+        <div class="graph-legend">
+          <div class="legend-item">
+            <div class="legend-dot l-normal"></div>通常
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot l-over"></div>超過
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot l-cheat"></div>チートデイ
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot l-target"></div>目標ライン
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /#history-screen -->
+
+
+  <!-- ============================================================
+       タブバー（メイン画面・履歴画面で表示）
+  ============================================================ -->
+  <nav class="tab-bar" id="tab-bar">
+    <div class="tab-bar-inner">
+      <button class="tab-btn active" id="tab-main" onclick="switchTab('main')">
+        <span class="tab-icon">🏠</span>
+        <span class="tab-label">ホーム</span>
+      </button>
+      <button class="tab-btn" id="tab-history" onclick="switchTab('history')">
+        <span class="tab-icon">📊</span>
+        <span class="tab-label">履歴</span>
+      </button>
+    </div>
+  </nav>
+
+
+  <!-- ============================================================
+       設定モーダル
+  ============================================================ -->
+  <div class="modal-overlay" id="modal-overlay">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <span class="modal-title">⚙️ 設定</span>
+        <button class="modal-close" onclick="closeSettings()">✕</button>
+      </div>
+      <div class="form-group">
+        <label>🔑 Claude API キー</label>
+        <input type="password" class="settings-input" id="settings-apikey"
+               placeholder="sk-ant-api03-..." autocomplete="off">
+        <p class="form-hint">食事のカロリー推定に使用します</p>
+      </div>
+      <button class="btn-save-settings" onclick="saveApiKey()">💾 保存する</button>
+      <hr class="form-divider">
+      <button class="btn-danger" onclick="resetToSetup()">
+        🔄 データをリセットして最初からやり直す
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+
+  <script>
+    /* ============================================================
+       STORAGE
+    ============================================================ */
+    const PREFIX = 'yurudiet_';
+    const sGet = k => { try { return JSON.parse(localStorage.getItem(PREFIX+k)); } catch { return null; } };
+    const sSet = (k,v) => localStorage.setItem(PREFIX+k, JSON.stringify(v));
+    const sClearAll = () => {
+      Object.keys(localStorage).filter(k => k.startsWith(PREFIX)).forEach(k => localStorage.removeItem(k));
+    };
+
+    /* ============================================================
+       DATE HELPERS
+    ============================================================ */
+    function getTodayKey() {
+      return dateKeyOf(new Date());
+    }
+    function dateKeyOf(d) {
+      return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
+    }
+    function getDayData(dateKey) {
+      return sGet('day_'+dateKey) || { weight: null, meals: [], cheatDay: false, totalCalories: 0 };
+    }
+    function saveDayData(dateKey, data) { sSet('day_'+dateKey, data); }
+    // legacy aliases
+    const getTodayData = getDayData;
+    const saveTodayData = saveDayData;
+
+    /* ============================================================
+       CALORIE CALCULATION
+    ============================================================ */
+    function calcTargetCal(currentWeight, targetWeight, weeks) {
+      const totalLoss    = currentWeight - targetWeight;
+      const dailyDeficit = (totalLoss * 7700) / (weeks * 7);
+      const maintenance  = currentWeight * 28;
+      return Math.max(1200, Math.round(maintenance - dailyDeficit));
+    }
+
+    /* ============================================================
+       SCREEN / TAB CONTROL
+    ============================================================ */
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function showTabBar(show) {
+      document.getElementById('tab-bar').classList.toggle('visible', show);
+    }
+
+    function switchTab(tab) {
+      document.getElementById('tab-main').classList.toggle('active', tab === 'main');
+      document.getElementById('tab-history').classList.toggle('active', tab === 'history');
+
+      if (tab === 'main') {
+        showScreen('main-screen');
+        renderMainScreen();
+      } else {
+        showScreen('history-screen');
+        renderHistoryScreen();
+      }
+    }
+
+    /* ============================================================
+       INIT
+    ============================================================ */
+    function init() {
+      const profile = sGet('profile');
+      if (profile) { goToMain(); }
+      else { showScreen('setup-screen'); showTabBar(false); bindLivePreview(); }
+    }
+
+    /* ============================================================
+       SETUP FORM
+    ============================================================ */
+    function bindLivePreview() {
+      ['f-nickname','f-current-weight','f-target-weight','f-weeks']
+        .forEach(id => document.getElementById(id).addEventListener('input', updatePreview));
+    }
+
+    function updatePreview() {
+      const nickname = document.getElementById('f-nickname').value.trim();
+      const cw       = parseFloat(document.getElementById('f-current-weight').value);
+      const tw       = parseFloat(document.getElementById('f-target-weight').value);
+      const weeks    = parseInt(document.getElementById('f-weeks').value);
+      const preview  = document.getElementById('summary-preview');
+
+      if (nickname && cw >= 20 && tw >= 20 && tw < cw && weeks >= 1 && weeks <= 52) {
+        const targetCal = calcTargetCal(cw, tw, weeks);
+        document.getElementById('sv-nickname').textContent  = nickname;
+        document.getElementById('sv-weights').textContent   = `${cw} → ${tw} kg（−${(cw-tw).toFixed(1)}kg）`;
+        document.getElementById('sv-weeks').textContent     = `${weeks} 週間`;
+        document.getElementById('sv-targetcal').textContent = `${targetCal.toLocaleString()} kcal`;
+        preview.classList.add('show');
+      } else {
+        preview.classList.remove('show');
+      }
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('error-msg');
+      el.textContent = '⚠️ ' + msg;
+      el.classList.add('show');
+      el.scrollIntoView({ behavior:'smooth', block:'nearest' });
+    }
+    function clearError() { document.getElementById('error-msg').classList.remove('show'); }
+
+    function handleSetup(event) {
+      event.preventDefault();
+      clearError();
+
+      const nickname = document.getElementById('f-nickname').value.trim();
+      const cw       = parseFloat(document.getElementById('f-current-weight').value);
+      const tw       = parseFloat(document.getElementById('f-target-weight').value);
+      const weeks    = parseInt(document.getElementById('f-weeks').value);
+      const apiKey   = document.getElementById('f-apikey').value.trim();
+
+      if (!nickname)                         return showError('ニックネームを入力してね！');
+      if (!cw || cw < 20 || cw > 300)       return showError('現在の体重を正しく入力してね（20〜300 kg）');
+      if (!tw || tw < 20 || tw > 300)       return showError('目標体重を正しく入力してね（20〜300 kg）');
+      if (tw >= cw)                          return showError('目標体重は現在の体重より少なく設定してね！');
+      if (!weeks || weeks < 1 || weeks > 52) return showError('目標期間を1〜52週で入力してね！');
+
+      const profile = { nickname, initialWeight:cw, currentWeight:cw, targetWeight:tw, weeks, startDate:getTodayKey() };
+      sSet('profile', profile);
+      if (apiKey) sSet('apikey', apiKey);
+
+      const todayKey  = getTodayKey();
+      const todayData = getDayData(todayKey);
+      todayData.weight = cw;
+      saveDayData(todayKey, todayData);
+
+      goToMain();
+    }
+
+
+    /* ============================================================
+       MAIN SCREEN
+    ============================================================ */
+    function goToMain() {
+      showScreen('main-screen');
+      showTabBar(true);
+      document.getElementById('tab-main').classList.add('active');
+      document.getElementById('tab-history').classList.remove('active');
+      renderMainScreen();
+    }
+
+    function renderMainScreen() {
+      const profile = sGet('profile');
+      if (!profile) { showScreen('setup-screen'); return; }
+
+      const todayKey  = getTodayKey();
+      const todayData = getDayData(todayKey);
+
+      const h = new Date().getHours();
+      const greet = h < 11 ? 'おはよう' : h < 17 ? 'こんにちは' : 'こんばんは';
+      document.getElementById('mh-greeting').textContent = `${greet}、${profile.nickname}さん！🌿`;
+
+      const start    = new Date(profile.startDate + 'T00:00:00');
+      const daysLeft = Math.max(0, profile.weeks * 7 - Math.floor((Date.now() - start.getTime()) / 86400000));
+      document.getElementById('mh-sub').textContent  = `目標まであと ${daysLeft} 日 💪`;
+
+      document.getElementById('mh-date').textContent =
+        new Date().toLocaleDateString('ja-JP', { year:'numeric', month:'long', day:'numeric', weekday:'short' });
+
+      const currentWeight = todayData.weight || profile.currentWeight || profile.initialWeight;
+      const targetCal     = calcTargetCal(currentWeight, profile.targetWeight, profile.weeks);
+      const totalCal      = todayData.totalCalories || 0;
+      const isCheatDay    = todayData.cheatDay;
+
+      document.getElementById('cal-today').textContent = totalCal.toLocaleString();
+
+      const calBar       = document.getElementById('cal-bar');
+      const calRemain    = document.getElementById('cal-remain');
+      const calTargetLbl = document.getElementById('cal-target-label');
+      const cheatBtn     = document.getElementById('cheat-btn');
+
+      if (isCheatDay) {
+        calBar.style.width = '55%';
+        calBar.className   = 'bar-fill cheat';
+        calRemain.textContent  = '∞ kcal';
+        calRemain.className    = 'cal-remain-num';
+        document.getElementById('cal-remain-label').textContent = '今日は制限なし！';
+        calTargetLbl.textContent = '🎉 チートデイ！';
+        cheatBtn.className   = 'cheat-btn active';
+        cheatBtn.textContent = '🎉 チートデイ中！今日は自由に食べてOK！';
+      } else {
+        const remaining = targetCal - totalCal;
+        const pct       = Math.min(100, Math.round((totalCal / targetCal) * 100));
+        calBar.style.width = pct + '%';
+        document.getElementById('cal-remain-label').textContent = '残り摂取可能';
+        if (totalCal > targetCal) {
+          calBar.className      = 'bar-fill over';
+          calRemain.className   = 'cal-remain-num over';
+          calRemain.textContent = '超過 ' + (totalCal - targetCal).toLocaleString() + ' kcal';
+        } else {
+          calBar.className      = 'bar-fill';
+          calRemain.className   = 'cal-remain-num';
+          calRemain.textContent = remaining.toLocaleString() + ' kcal';
+        }
+        calTargetLbl.textContent = `目標 ${targetCal.toLocaleString()} kcal`;
+        cheatBtn.className   = 'cheat-btn';
+        cheatBtn.textContent = '🍕 チートデイ（今日はお休み）';
+      }
+
+      document.getElementById('w-start').textContent   = profile.initialWeight;
+      document.getElementById('w-current').textContent = currentWeight;
+      document.getElementById('w-target').textContent  = profile.targetWeight;
+
+      const totalToLose = profile.initialWeight - profile.targetWeight;
+      const alreadyLost = profile.initialWeight - currentWeight;
+      const weightPct   = totalToLose > 0
+        ? Math.max(0, Math.min(100, Math.round((alreadyLost / totalToLose) * 100))) : 0;
+
+      document.getElementById('weight-bar').style.width = weightPct + '%';
+      document.getElementById('w-pct-label').textContent = weightPct + '% 達成';
+
+      const remainW = currentWeight - profile.targetWeight;
+      document.getElementById('w-remain-label').textContent =
+        remainW <= 0 ? '🎉 目標達成！すごい！' : `あと ${remainW.toFixed(1)} kg！`;
+
+      if (todayData.weight) document.getElementById('weight-today').value = todayData.weight;
+
+      const hasKey = !!sGet('apikey');
+      document.getElementById('no-api-hint').classList.toggle('show', !hasKey);
+
+      const saved = sGet('apikey');
+      if (saved) document.getElementById('settings-apikey').value = saved;
+    }
+
+
+    /* ============================================================
+       WEIGHT SAVE
+    ============================================================ */
+    function saveWeight() {
+      const val = parseFloat(document.getElementById('weight-today').value);
+      if (!val || val < 20 || val > 300) { showToast('体重を正しく入力してね！'); return; }
+
+      const profile = sGet('profile');
+      profile.currentWeight = val;
+      sSet('profile', profile);
+
+      const todayKey  = getTodayKey();
+      const todayData = getDayData(todayKey);
+      todayData.weight = val;
+      saveDayData(todayKey, todayData);
+
+      showToast('体重を記録したよ！⚖️');
+      renderMainScreen();
+    }
+
+
+    /* ============================================================
+       CHEAT DAY
+    ============================================================ */
+    function toggleCheatDay() {
+      const todayKey  = getTodayKey();
+      const todayData = getDayData(todayKey);
+      todayData.cheatDay = !todayData.cheatDay;
+      saveDayData(todayKey, todayData);
+      showToast(todayData.cheatDay ? 'チートデイON！今日は自由に食べていいよ 🎉' : '通常モードに戻ったよ 💪');
+      renderMainScreen();
+    }
+
+
+    /* ============================================================
+       MEAL RECORDING
+    ============================================================ */
+    async function recordMeal() {
+      const input = document.getElementById('meal-input');
+      const food  = input.value.trim();
+      if (!food) { showToast('食事内容を入力してね！'); return; }
+
+      const btn     = document.getElementById('btn-record');
+      const loading = document.getElementById('ai-loading');
+      const aiCard  = document.getElementById('ai-card');
+
+      btn.disabled = true;
+      btn.textContent = '⏳ 記録中...';
+      aiCard.className  = 'ai-card';
+      loading.className = 'ai-loading show';
+
+      const todayKey  = getTodayKey();
+      const todayData = getDayData(todayKey);
+      const profile   = sGet('profile');
+      const apiKey    = sGet('apikey');
+
+      let calories = 0, advice = '', cheer = '';
+
+      try {
+        if (apiKey) {
+          const cw        = todayData.weight || profile.currentWeight || profile.initialWeight;
+          const targetCal = calcTargetCal(cw, profile.targetWeight, profile.weeks);
+          const result    = await callClaudeAPI(apiKey, food, todayData.cheatDay, todayData.totalCalories || 0, targetCal);
+          calories = result.calories || 0;
+          advice   = result.advice   || '';
+          cheer    = result.cheer    || '';
+
+          document.getElementById('ai-cal-num').textContent = `🔥 約 ${calories.toLocaleString()} kcal`;
+          document.getElementById('ai-advice').textContent  = `💬 ${advice}`;
+          document.getElementById('ai-cheer').textContent   = `✨ ${cheer}`;
+          document.getElementById('ai-advice').className    = 'ai-advice';
+          aiCard.className = 'ai-card show';
+        }
+
+        const now     = new Date();
+        const timeStr = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+        todayData.meals = todayData.meals || [];
+        todayData.meals.push({ food, calories, advice, cheer, time: timeStr });
+        todayData.totalCalories = (todayData.totalCalories || 0) + calories;
+        saveDayData(todayKey, todayData);
+
+        input.value = '';
+        showToast(apiKey ? `記録したよ！🎉 ${calories.toLocaleString()}kcal` : '記録したよ！🎉');
+        renderMainScreen();
+
+      } catch (e) {
+        console.error(e);
+        const now     = new Date();
+        const timeStr = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+        todayData.meals = todayData.meals || [];
+        todayData.meals.push({ food, calories:0, advice:'', cheer:'', time:timeStr });
+        saveDayData(todayKey, todayData);
+
+        document.getElementById('ai-cal-num').textContent  = '⚠️ AI推定に失敗';
+        document.getElementById('ai-advice').textContent   = e.message || 'APIキーを確認してね';
+        document.getElementById('ai-advice').className     = 'ai-advice ai-error';
+        document.getElementById('ai-cheer').textContent    = '';
+        aiCard.className = 'ai-card show';
+
+        input.value = '';
+        showToast('保存したよ！（カロリー推定エラー）');
+        renderMainScreen();
+      }
+
+      loading.className = 'ai-loading';
+      btn.disabled  = false;
+      btn.textContent = '📝 記録する';
+    }
+
+
+    /* ============================================================
+       CLAUDE API
+    ============================================================ */
+    async function callClaudeAPI(apiKey, food, isCheatDay, totalCalSoFar, targetCal) {
+      const system = `あなたはフレンドリーな日本語のダイエットサポートAIです。ユーザーが食べた食事からカロリーを推定し、以下のJSON形式だけで返してください（それ以外のテキスト不要）：
+{"calories": 数値, "advice": "アドバイス", "cheer": "応援メッセージ"}
+- calories: 推定カロリー（kcal、整数）
+- advice: 1〜2文。${isCheatDay ? 'チートデイなので一切責めず、楽しんでいることを褒めてあげて！' : 'ポジティブに、栄養バランスも考慮して'}
+- cheer: 絵文字1〜2個つきの短い応援メッセージ（30字以内）`;
+
+      const userMsg = `食べたもの: ${food}
+今日これまでの摂取カロリー: ${totalCalSoFar}kcal${isCheatDay ? '\n（今日はチートデイです！）' : `\n目標カロリー: ${targetCal}kcal`}`;
+
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true',
+        },
+        body: JSON.stringify({
+          model: 'claude-haiku-4-5',
+          max_tokens: 256,
+          system,
+          messages: [{ role:'user', content: userMsg }],
+        }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error?.message || `APIエラー: ${res.status}`);
+      }
+
+      const data = await res.json();
+      const text = data.content?.[0]?.text || '';
+      const m    = text.match(/\{[\s\S]*?\}/);
+      if (!m) throw new Error('AIのレスポンスを解析できませんでした');
+
+      const parsed = JSON.parse(m[0]);
+      if (typeof parsed.calories !== 'number') throw new Error('カロリーデータが不正です');
+      return parsed;
+    }
+
+
+    /* ============================================================
+       HISTORY SCREEN
+    ============================================================ */
+    function renderHistoryScreen() {
+      const profile = sGet('profile');
+      if (!profile) return;
+
+      // ── ヘッダー日付 ──
+      document.getElementById('hist-date').textContent =
+        new Date().toLocaleDateString('ja-JP', { year:'numeric', month:'long', day:'numeric', weekday:'short' });
+
+      const todayKey  = getTodayKey();
+      const todayData = getDayData(todayKey);
+      const meals     = todayData.meals || [];
+
+      // ── サマリー ──
+      document.getElementById('hist-total-cal').textContent = (todayData.totalCalories || 0).toLocaleString();
+      document.getElementById('hist-meal-count').textContent = meals.length;
+
+      // ── 食事リスト ──
+      renderMealList(meals);
+
+      // ── 週間グラフ ──
+      renderWeeklyGraph(profile);
+    }
+
+    function renderMealList(meals) {
+      const container = document.getElementById('meal-list');
+
+      if (!meals || meals.length === 0) {
+        container.innerHTML = `
+          <div class="no-meals">
+            <span class="no-meals-emoji">🌱</span>
+            まだ今日の食事記録がないよ<br>
+            <span style="font-size:.8rem;">ホームから記録してみよう！</span>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = meals.map(m => {
+        const hasCal  = m.calories && m.calories > 0;
+        const calHtml = hasCal
+          ? `<span class="meal-cal-badge">${m.calories.toLocaleString()} kcal</span>`
+          : `<span class="meal-cal-badge zero">-- kcal</span>`;
+        return `
+          <div class="meal-item">
+            <span class="meal-time">${m.time || '--:--'}</span>
+            <span class="meal-food">${escHtml(m.food)}</span>
+            ${calHtml}
+          </div>`;
+      }).join('');
+    }
+
+    function renderWeeklyGraph(profile) {
+      const BAR_H   = 130;  // graph-area-wrap の高さと同じ
+      const today   = new Date();
+      const DAY_JP  = ['日','月','火','水','木','金','土'];
+
+      // 直近7日分データ収集
+      const days = [];
+      for (let i = 6; i >= 0; i--) {
+        const d    = new Date(today);
+        d.setDate(d.getDate() - i);
+        const key  = dateKeyOf(d);
+        const data = getDayData(key);
+        const cw   = data.weight || profile.currentWeight || profile.initialWeight;
+        days.push({
+          label    : DAY_JP[d.getDay()],
+          isToday  : i === 0,
+          cal      : data.totalCalories || 0,
+          cheatDay : data.cheatDay,
+          targetCal: calcTargetCal(cw, profile.targetWeight, profile.weeks),
+        });
+      }
+
+      // 今日の目標カロリーをライン基準にする
+      const refTarget = days[6].targetCal;
+
+      // スケール: 最大値を決めて正規化
+      const maxCal = Math.max(refTarget * 1.35, ...days.map(d => d.cal), 100);
+
+      // 目標ラインの bottom 位置（px）
+      const targetBottom = Math.round((refTarget / maxCal) * BAR_H);
+      const lineEl = document.getElementById('graph-target-line');
+      lineEl.style.bottom = targetBottom + 'px';
+      document.getElementById('graph-target-lbl').textContent =
+        `目標 ${refTarget.toLocaleString()} kcal`;
+
+      // バー列を描画
+      const barsRow = document.getElementById('graph-bars-row');
+      barsRow.innerHTML = days.map(d => {
+        const barH = d.cal > 0 ? Math.max(4, Math.round((d.cal / maxCal) * BAR_H)) : 0;
+
+        // バーの色クラス
+        let barClass = 'graph-bar ';
+        if (d.cal === 0)          barClass += 'g-empty';
+        else if (d.cheatDay)      barClass += 'g-cheat';
+        else if (d.cal > d.targetCal) barClass += 'g-over';
+        else                      barClass += 'g-normal';
+
+        // カロリーラベル（1000以上は "1.2k"形式）
+        const calLbl = d.cal > 0
+          ? (d.cal >= 1000 ? (d.cal / 1000).toFixed(1) + 'k' : String(d.cal))
+          : '';
+
+        // 今日マーカー
+        const dayLblClass = 'graph-day-lbl' + (d.isToday ? ' is-today' : '');
+        const dayText     = d.isToday ? `${d.label}●` : d.label;
+
+        return `
+          <div class="graph-col">
+            <span class="graph-cal-lbl">${calLbl}</span>
+            <div class="${barClass}" style="height:${barH}px"></div>
+            <span class="${dayLblClass}">${dayText}</span>
+          </div>`;
+      }).join('');
+    }
+
+
+    /* ============================================================
+       SETTINGS MODAL
+    ============================================================ */
+    function openSettings() {
+      const saved = sGet('apikey');
+      if (saved) document.getElementById('settings-apikey').value = saved;
+      document.getElementById('modal-overlay').classList.add('open');
+    }
+    function closeSettings() {
+      document.getElementById('modal-overlay').classList.remove('open');
+    }
+    document.getElementById('modal-overlay').addEventListener('click', function(e) {
+      if (e.target === this) closeSettings();
+    });
+
+    function saveApiKey() {
+      const key = document.getElementById('settings-apikey').value.trim();
+      if (!key) { showToast('APIキーを入力してね！'); return; }
+      sSet('apikey', key);
+      closeSettings();
+      showToast('APIキーを保存したよ！🔑');
+      if (document.getElementById('main-screen').classList.contains('active')) renderMainScreen();
+    }
+
+
+    /* ============================================================
+       RESET
+    ============================================================ */
+    function resetToSetup() {
+      if (!confirm('すべてのデータを削除して最初からやり直しますか？\nこの操作は取り消せません。')) return;
+      sClearAll();
+      closeSettings();
+      showTabBar(false);
+      document.getElementById('setup-form').reset();
+      document.getElementById('summary-preview').classList.remove('show');
+      clearError();
+      showScreen('setup-screen');
+      bindLivePreview();
+    }
+
+
+    /* ============================================================
+       UTILITIES
+    ============================================================ */
+    function escHtml(s) {
+      return String(s)
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    let _toastTimer;
+    function showToast(msg) {
+      clearTimeout(_toastTimer);
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      _toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+
+    /* ============================================================
+       START
+    ============================================================ */
+    init();
+  </script>
+</body>
+</html>
